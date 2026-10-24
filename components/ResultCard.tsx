@@ -1,67 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import type { Platform } from "@/lib/api";
+import { useEffect, useState } from "react";
+import type { DownloadAction, DownloadState } from "@/hooks/useDownloader";
 
-type ResultCardProps = {
-  downloadUrl: string | null;
-  platform: Platform | null;
-  loading?: boolean;
-};
+type Props = { state: DownloadState; dispatch: (action: DownloadAction) => void; onPrepare: () => void; onCancel: () => void; headingRef: React.RefObject<HTMLHeadingElement | null> };
 
-export default function ResultCard({
-  downloadUrl,
-  platform,
-  loading = false,
-}: ResultCardProps) {
-  const [copied, setCopied] = useState(false);
+function duration(seconds: number) { return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; }
+function size(bytes?: number) { return bytes === undefined ? null : `${Math.round(bytes / 1_000_000)} MB`; }
 
-  if (loading) {
-    return (
-      <section className="result-card skeleton-card" aria-label="Extracting download link" aria-live="polite">
-        <div className="skeleton skeleton-heading" />
-        <div className="skeleton skeleton-title" />
-        <div className="skeleton skeleton-link" />
-      </section>
-    );
-  }
-
-  if (!downloadUrl) return null;
-  const resolvedDownloadUrl = downloadUrl;
-  const downloadProxyUrl = `/api/download/file?url=${encodeURIComponent(resolvedDownloadUrl)}`;
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(resolvedDownloadUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  return (
-    <section className="result-card" aria-labelledby="result-title" data-animate>
-      <div className="result-heading">
-        <span className="result-label">Link ready</span>
-        {platform && <span className="platform-badge">{platform}</span>}
-      </div>
-      <h2 id="result-title">Your direct download URL</h2>
-      <p className="result-platform">This link points directly to the extracted media stream.</p>
-      <div className="download-link-box">
-        <a href={resolvedDownloadUrl} target="_blank" rel="noopener noreferrer">
-          {resolvedDownloadUrl}
-        </a>
-        <button className="row-download-button" type="button" onClick={copyLink}>
-          {copied ? "Copied" : "Copy link"}
-        </button>
-      </div>
-      <a className="download-button" href={downloadProxyUrl}>
-        Download file
-      </a>
-      <p className="download-help">
-        The file is streamed through this site and saved directly to your device.
-      </p>
-    </section>
-  );
+export default function ResultCard({ state, dispatch, onPrepare, onCancel, headingRef }: Props) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [state.status]);
+  if (state.status === "idle" || state.status === "error") return null;
+  if (state.status === "checking") return <section className="result-card" aria-live="polite">Checking your link...</section>;
+  if (state.status === "preparing") return <section className="result-card" aria-live="polite"><h2>Preparing your file</h2><p>Elapsed: {state.elapsed}s</p><button type="button" onClick={onCancel}>Cancel</button></section>;
+  if (state.status === "choosing" || state.status === "expired") return <section className="result-card" aria-labelledby="result-title" data-animate>
+    <img className="thumbnail" src={state.info.thumbnail} alt="" />
+    <h2 id="result-title" ref={headingRef} tabIndex={-1}>{state.info.title}</h2>
+    <p className="result-platform">{state.info.platform} · {duration(state.info.durationSec)}</p>
+    <div className="format-list">{state.info.formats.map((format) => <label className="format-row" key={format.id}><span><input type="radio" name="format" checked={state.selectedFormatId === format.id} onChange={() => dispatch({ type: "choosing", info: state.info, selectedFormatId: format.id })} /> {format.label} ({format.ext})</span>{size(format.sizeBytes) && <span>{size(format.sizeBytes)}</span>}</label>)}</div>
+    <button className="download-button" type="button" onClick={onPrepare}>{state.status === "expired" ? "Prepare again" : "Prepare"}</button>
+  </section>;
+  const expires = new Date(state.prepared.expiresAt).getTime();
+  const remaining = Math.max(0, Math.ceil((expires - now) / 1000));
+  if (remaining === 0) return <section className="result-card" aria-live="polite"><p>This link has expired.</p><button className="download-button" type="button" onClick={() => dispatch({ type: "expired" })}>Prepare again</button></section>;
+  return <section className="result-card" aria-labelledby="result-title" data-animate><h2 id="result-title" ref={headingRef} tabIndex={-1}>Your file is ready</h2><p>{state.prepared.filename}</p><p className="download-help">Link expires in {remaining}s.</p><button className="download-button" type="button" onClick={() => window.location.assign(state.prepared.downloadUrl)}>Download file</button></section>;
 }

@@ -1,7 +1,7 @@
 const steps = [
   ["01", "Paste", "Add a link from one of the supported platforms."],
   ["02", "Choose format", "Pick the quality or audio format you need."],
-  ["03", "Download", "Use the demo action to preview the next step."],
+  ["03", "Download", "Prepare your chosen quality, then download the finished file."],
 ];
 
 export default function HowItWorks() {

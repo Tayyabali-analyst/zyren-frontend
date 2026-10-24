@@ -1,4 +1,3 @@
-import { isIP } from "node:net";
 import type { ErrorCode, Platform } from "@/types/api";
 
 const hostnamePlatforms: Record<string, Platform> = {
@@ -21,7 +20,7 @@ export type ParsedMediaUrl = { platform: Platform; url: URL };
 export type MediaUrlError = { code: Extract<ErrorCode, "INVALID_URL" | "UNSUPPORTED_PLATFORM">; message: string };
 
 export function parseMediaUrl(input: string): ParsedMediaUrl | MediaUrlError {
-  if (input.length > 2048) {
+  if (!input || input.length > 2048) {
     return { code: "INVALID_URL", message: "The URL must be 2048 characters or fewer." };
   }
 
@@ -31,13 +30,17 @@ export function parseMediaUrl(input: string): ParsedMediaUrl | MediaUrlError {
   } catch {
     return { code: "INVALID_URL", message: "Enter a valid URL." };
   }
+  const authority = input.slice("https://".length).split(/[/?#]/, 1)[0];
+  const explicitPort = /:\d+$/.test(authority);
 
   if (
     url.protocol !== "https:" ||
     url.username ||
     url.password ||
     url.port ||
-    isIP(url.hostname) !== 0
+    explicitPort ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(url.hostname) ||
+    url.hostname.includes(":")
   ) {
     return { code: "INVALID_URL", message: "Use an HTTPS URL without credentials, ports, or IP addresses." };
   }
