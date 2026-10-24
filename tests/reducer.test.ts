@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloaderReducer, type DownloadState } from "@/hooks/useDownloader";
+import { bestFormat, downloaderReducer, type DownloadState } from "@/hooks/useDownloader";
 import type { VideoInfo } from "@/types/api";
 
 const info: VideoInfo = {
@@ -8,6 +8,19 @@ const info: VideoInfo = {
 };
 
 describe("downloaderReducer", () => {
+  it("selects the best MP4 up to 720p and never prefers MP3", () => {
+    expect(bestFormat([
+      { id: "1080", label: "MP4 1080p", ext: "mp4" },
+      { id: "720", label: "MP4 720p", ext: "mp4" },
+      { id: "mp3", label: "MP3", ext: "mp3" },
+    ])).toBe("720");
+    expect(bestFormat([
+      { id: "1080", label: "MP4 1080p", ext: "mp4" },
+      { id: "mp3", label: "MP3", ext: "mp3" },
+    ])).toBe("1080");
+    expect(bestFormat([{ id: "mp3", label: "MP3", ext: "mp3" }])).toBe("mp3");
+  });
+
   it("transitions through checking, choosing, preparing, and ready", () => {
     let state: DownloadState = { status: "idle", url: "https://youtube.com/watch?v=x" };
     state = downloaderReducer(state, { type: "checking" });

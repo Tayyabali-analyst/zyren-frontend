@@ -42,10 +42,14 @@ export function downloaderReducer(state: DownloadState, action: DownloadAction):
 
 const initialState: DownloadState = { status: "idle", url: "" };
 
-function bestFormat(formats: VideoInfo["formats"]) {
-  const video = formats.filter((format) => /(?:^|\s)MP4\s/.test(format.label));
-  return video.sort((a, b) => (Number(/(\d+)p/.exec(b.label)?.[1] ?? 0) - Number(/(\d+)p/.exec(a.label)?.[1] ?? 0)))
-    .find((format) => Number(/(\d+)p/.exec(format.label)?.[1] ?? 0) <= 720)?.id ?? formats[0]?.id ?? "";
+export function bestFormat(formats: VideoInfo["formats"]) {
+  const video = formats
+    .filter((format) => format.ext === "mp4")
+    .sort((a, b) => Number(/(\d+)p/.exec(b.label)?.[1] ?? 0) - Number(/(\d+)p/.exec(a.label)?.[1] ?? 0));
+  return video.find((format) => Number(/(\d+)p/.exec(format.label)?.[1] ?? 0) <= 720)?.id
+    ?? video[0]?.id
+    ?? formats[0]?.id
+    ?? "";
 }
 
 export function useDownloader() {
