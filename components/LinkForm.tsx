@@ -11,7 +11,14 @@ export default function LinkForm() {
   const [pasteNotice, setPasteNotice] = useState("");
   const { state, dispatch, check, prepare, cancel } = useDownloader();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (state.status === "ready") { headingRef.current?.focus(); addRecent({ title: state.info.title, platform: state.info.platform }); } }, [state]);
+  const savedFileRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.status === "ready" && savedFileRef.current !== state.prepared.fileId) {
+      savedFileRef.current = state.prepared.fileId;
+      headingRef.current?.focus();
+      addRecent({ title: state.info.title, platform: state.info.platform });
+    }
+  }, [state]);
   function submit(event: FormEvent) { event.preventDefault(); void check(url); }
   async function paste() {
     try { const value = await navigator.clipboard.readText(); setUrl(value); setPasteNotice("Link pasted. Checking it now."); void check(value); }
@@ -29,7 +36,10 @@ export default function LinkForm() {
         <button className="submit-button" type="submit" disabled={state.status === "checking" || state.status === "preparing"}>{state.status === "checking" ? "Checking..." : "Download"}</button>
       </div></div>
       <p className="input-help" id="url-help">We&apos;ll identify the platform before showing format options.</p>
-      <div className="form-feedback" aria-live="polite" id="url-error">{pasteNotice}{error && <div role="alert"><p className="error-message">{error.message} {error.hint}{errorState?.retryAfterSec ? ` Try again in ${errorState.retryAfterSec} seconds.` : ""}</p>{errorState?.code !== "INVALID_URL" && <button type="button" onClick={() => void check(url)}>Retry</button>}</div>}</div>
+      <div className="form-feedback" aria-live="polite" id="url-error">
+        {pasteNotice && <p className="notice-message">{pasteNotice}</p>}
+        {error && <div className="error-panel" role="alert"><p className="error-message">{error.message}</p><p className="error-hint">{error.hint}{errorState?.retryAfterSec ? ` Try again in ${errorState.retryAfterSec} seconds.` : ""}</p>{errorState?.code !== "INVALID_URL" && <button className="text-button" type="button" onClick={() => void check(url)}>Retry</button>}</div>}
+      </div>
     </form>
     <ResultCard state={state} dispatch={dispatch} onPrepare={() => void prepare()} onCancel={cancel} headingRef={headingRef} />
     <RecentList />

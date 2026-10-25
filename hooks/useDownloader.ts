@@ -55,9 +55,11 @@ export function bestFormat(formats: VideoInfo["formats"]) {
 export function useDownloader() {
   const [state, dispatch] = useReducer(downloaderReducer, initialState);
   const requestRef = useRef<AbortController | null>(null);
+  const cancelledRef = useRef(false);
 
   const request = useCallback(async <T,>(path: string, body: object, timeout: number): Promise<T> => {
     requestRef.current?.abort();
+    cancelledRef.current = false;
     const controller = new AbortController();
     requestRef.current = controller;
     const timer = window.setTimeout(() => controller.abort(), timeout);
@@ -67,6 +69,7 @@ export function useDownloader() {
       if (!payload.ok) throw Object.assign(new Error(payload.error.message), { code: payload.error.code, retryAfterSec: payload.error.retryAfterSec });
       return payload.data;
     } catch (error) {
+      if (cancelledRef.current) throw new Error("Request cancelled.");
       if (controller.signal.aborted) throw Object.assign(new Error("Request timed out."), { code: "CLIENT_TIMEOUT" as const });
       throw error;
     } finally {
@@ -86,6 +89,7 @@ export function useDownloader() {
       const data = await request<VideoInfo>("/api/info", { url: parsed.url.toString() }, 30_000);
       dispatch({ type: "choosing", info: data, selectedFormatId: bestFormat(data.formats) });
     } catch (error) {
+      if (cancelledRef.current) return;
       dispatch({ type: "error", code: (error as { code?: ErrorCode }).code ?? "NETWORK", retryAfterSec: (error as { retryAfterSec?: number }).retryAfterSec });
     }
   }, [request]);
@@ -97,6 +101,7 @@ export function useDownloader() {
       const prepared = await request<PrepareInfo>("/api/prepare", { url: state.url, formatId: state.status === "choosing" ? state.selectedFormatId : state.selectedFormatId }, 145_000);
       dispatch({ type: "ready", prepared });
     } catch (error) {
+      if (cancelledRef.current) return;
       dispatch({ type: "error", code: (error as { code?: ErrorCode }).code ?? "NETWORK", retryAfterSec: (error as { retryAfterSec?: number }).retryAfterSec });
     }
   }, [request, state]);
@@ -109,7 +114,17 @@ export function useDownloader() {
   }, [state.status]);
 
   useEffect(() => () => requestRef.current?.abort(), []);
-  return { state, dispatch, check, prepare, cancel: () => requestRef.current?.abort() };
+  return {
+    state,
+    dispatch,
+    check,
+    prepare,
+    cancel: () => {
+      cancelledRef.current = true;
+      requestRef.current?.abort();
+      dispatch({ type: "url", url: state.url });
+    },
+  };
 }
 
 export { friendlyError };

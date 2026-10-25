@@ -17,9 +17,9 @@ export default function RecentList() {
     }
   }, []);
   if (!items.length) return null;
-  return <section aria-labelledby="recent-title" className="recent-list">
-    <div className="result-heading"><h2 id="recent-title">Recent downloads</h2><button type="button" onClick={() => { localStorage.removeItem(KEY); setItems([]); }}>Clear</button></div>
-    <ul>{items.map((item) => <li key={`${item.at}-${item.title}`}>{item.title} <span>{item.platform}</span></li>)}</ul>
+  return <section aria-labelledby="recent-title" className="recent-list" data-animate>
+    <div className="recent-heading"><div><p className="result-label">YOUR LIBRARY</p><h2 id="recent-title">Recent downloads</h2></div><button className="clear-button" type="button" onClick={() => { localStorage.removeItem(KEY); setItems([]); }}>Clear all</button></div>
+    <ul>{items.map((item) => <li key={`${item.at}-${item.title}`}><span className="recent-icon" aria-hidden="true">↓</span><span className="recent-copy"><strong>{item.title}</strong><small>{item.platform} · {new Date(item.at).toLocaleDateString()}</small></span></li>)}</ul>
   </section>;
 }
 
