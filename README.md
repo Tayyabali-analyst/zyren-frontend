@@ -24,7 +24,7 @@ The frontend supports:
 - Vertical videos and combined audio/video formats
 - Recent downloads stored locally without URLs
 - Five existing visual themes
-- Responsive layouts from 360px wide
+- Responsive layouts from 320px wide
 - Keyboard and reduced-motion support
 
 ## Project structure
@@ -210,16 +210,25 @@ URLs and signed download links are never stored in recent history.
 
 ## Production deployment
 
-Deploy the frontend separately from the backend, for example:
+For a low-traffic personal or portfolio deployment, Vercel Hobby is a free frontend option. Its current function duration limit is 300 seconds; this app's `/api/prepare` route requests 150 seconds.
 
-- Frontend: Vercel or another Next.js-compatible host
-- Backend: Railway, Render, Fly.io, or a VPS
+1. Import the frontend repository into Vercel and set the project root to this app.
+2. Set these server-side environment variables in the Vercel project settings:
 
-Set the production frontend variables in the hosting dashboard. Do not put secret values in Git.
+   | Variable | Value |
+   |---|---|
+   | `USE_MOCK` | `false` |
+   | `BACKEND_URL` | The deployed backend's HTTPS URL |
+   | `API_KEY` | The same secret configured on the backend |
+   | `IP_SALT` | A private random value unique to this deployment |
+   | `TRUST_PROXY_HEADERS` | `false` unless you have deliberately configured trusted proxy handling |
+   | `MONGODB_URI` | Optional; omit to use the in-memory rate limiter |
 
-The production backend must allow the deployed frontend origin through `CORS_ORIGINS`. The frontend `BACKEND_URL` must point to the backend HTTPS URL.
+3. Redeploy after setting the variables.
 
-Because `/api/prepare` is synchronous and can take up to approximately two minutes, a traditional long-running backend is recommended. A future job-based flow is better for strict serverless platforms.
+Keep all values server-side; do not create `NEXT_PUBLIC_` versions of secrets. See the [backend deployment guide](../zyren-backend/README.md#deployment) for the recommended low-cost backend setup.
+
+Cloud Run's free quota is usage-based, not a promise of zero cost. A billing account is required, and builds, storage, network egress, and usage beyond free quotas can incur charges. Set a budget and billing alerts before deployment. `/api/prepare` is synchronous, so the backend must also allow requests to run for up to approximately two minutes.
 
 ## Troubleshooting
 

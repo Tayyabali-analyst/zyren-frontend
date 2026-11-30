@@ -22,8 +22,8 @@ export default function Home() {
             <span>you want to keep.</span>
           </h1>
           <p className="hero-copy">
-            Paste a video link and get a direct download URL in seconds.
-            Simple, quick, and made for your favorite platforms.
+            Paste a public video link, choose MP4 quality or MP3, and prepare
+            a temporary download. Preparation can take up to two minutes.
           </p>
           <LinkForm />
           <PlatformChips />

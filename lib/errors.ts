@@ -13,6 +13,7 @@ export const errorMessages: Record<ErrorCode, { message: string; hint: string }>
   SERVER_MISCONFIGURED: { message: "The download service is not configured.", hint: "Please try again later." },
   NETWORK: { message: "The service could not be reached.", hint: "Check your connection and retry." },
   CLIENT_TIMEOUT: { message: "The request took too long.", hint: "Please retry." },
+  UNAUTHORIZED: { message: "The download service rejected the request.", hint: "Check that the frontend and backend API keys match." },
 };
 
 export function friendlyError(code: ErrorCode) {

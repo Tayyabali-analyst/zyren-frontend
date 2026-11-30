@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ErrorCode, PrepareInfo, VideoInfo } from "@/types/api";
+import { errorMessages } from "@/lib/errors";
 import { getServerConfig } from "@/lib/serverConfig";
 
 export class BackendError extends Error {
@@ -12,6 +13,10 @@ export class BackendError extends Error {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isErrorCode(value: string): value is ErrorCode {
+  return Object.prototype.hasOwnProperty.call(errorMessages, value);
 }
 
 function isVideoInfo(value: unknown): value is VideoInfo {
@@ -48,8 +53,9 @@ async function call<T>(
       throw new BackendError("UPSTREAM_ERROR", 502);
     }
     if (!isRecord(payload) || payload.ok !== true || !valid(payload.data)) {
-      const code = isRecord(payload) && isRecord(payload.error) && typeof payload.error.code === "string"
-        ? payload.error.code as ErrorCode : "UPSTREAM_ERROR";
+      const rawCode = isRecord(payload) && isRecord(payload.error) && typeof payload.error.code === "string"
+        ? payload.error.code : "";
+      const code = isErrorCode(rawCode) ? rawCode : "UPSTREAM_ERROR";
       throw new BackendError(code, response.ok ? 502 : response.status);
     }
     return payload.data;

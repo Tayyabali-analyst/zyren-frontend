@@ -10,7 +10,7 @@ export type DownloadState =
   | { status: "checking"; url: string }
   | { status: "choosing"; url: string; info: VideoInfo; selectedFormatId: string }
   | { status: "preparing"; url: string; info: VideoInfo; selectedFormatId: string; elapsed: number }
-  | { status: "ready"; url: string; info: VideoInfo; prepared: PrepareInfo }
+  | { status: "ready"; url: string; info: VideoInfo; selectedFormatId: string; prepared: PrepareInfo }
   | { status: "expired"; url: string; info: VideoInfo; selectedFormatId: string }
   | { status: "error"; url: string; code: ErrorCode; retryAfterSec?: number };
 
@@ -35,7 +35,7 @@ export function downloaderReducer(state: DownloadState, action: DownloadAction):
     case "elapsed": return state.status === "preparing" ? { ...state, elapsed: action.elapsed } : state;
     case "ready": return state.status === "preparing" ? { ...state, status: "ready", prepared: action.prepared } : state;
     case "expired":
-      return state.status === "ready" ? { status: "expired", url: state.url, info: state.info, selectedFormatId: state.info.formats[0]?.id ?? "" } : state;
+      return state.status === "ready" ? { status: "expired", url: state.url, info: state.info, selectedFormatId: state.selectedFormatId } : state;
     case "error": return { status: "error", url: state.url, code: action.code, retryAfterSec: action.retryAfterSec };
   }
 }
@@ -55,11 +55,10 @@ export function bestFormat(formats: VideoInfo["formats"]) {
 export function useDownloader() {
   const [state, dispatch] = useReducer(downloaderReducer, initialState);
   const requestRef = useRef<AbortController | null>(null);
-  const cancelledRef = useRef(false);
+  const requestIdRef = useRef(0);
 
   const request = useCallback(async <T,>(path: string, body: object, timeout: number): Promise<T> => {
     requestRef.current?.abort();
-    cancelledRef.current = false;
     const controller = new AbortController();
     requestRef.current = controller;
     const timer = window.setTimeout(() => controller.abort(), timeout);
@@ -69,39 +68,50 @@ export function useDownloader() {
       if (!payload.ok) throw Object.assign(new Error(payload.error.message), { code: payload.error.code, retryAfterSec: payload.error.retryAfterSec });
       return payload.data;
     } catch (error) {
-      if (cancelledRef.current) throw new Error("Request cancelled.");
       if (controller.signal.aborted) throw Object.assign(new Error("Request timed out."), { code: "CLIENT_TIMEOUT" as const });
       throw error;
     } finally {
       window.clearTimeout(timer);
+      if (requestRef.current === controller) requestRef.current = null;
     }
   }, []);
 
+  const reset = useCallback((url: string) => {
+    requestIdRef.current += 1;
+    requestRef.current?.abort();
+    requestRef.current = null;
+    dispatch({ type: "url", url });
+  }, []);
+
   const check = useCallback(async (input: string) => {
+    reset(input.trim());
     const parsed = parseMediaUrl(input.trim());
     if ("code" in parsed) {
       dispatch({ type: "error", code: parsed.code });
       return;
     }
-    dispatch({ type: "url", url: parsed.url.toString() });
     dispatch({ type: "checking" });
+    const requestId = ++requestIdRef.current;
     try {
       const data = await request<VideoInfo>("/api/info", { url: parsed.url.toString() }, 30_000);
+      if (requestId !== requestIdRef.current) return;
       dispatch({ type: "choosing", info: data, selectedFormatId: bestFormat(data.formats) });
     } catch (error) {
-      if (cancelledRef.current) return;
+      if (requestId !== requestIdRef.current) return;
       dispatch({ type: "error", code: (error as { code?: ErrorCode }).code ?? "NETWORK", retryAfterSec: (error as { retryAfterSec?: number }).retryAfterSec });
     }
-  }, [request]);
+  }, [request, reset]);
 
   const prepare = useCallback(async () => {
     if (state.status !== "choosing" && state.status !== "expired") return;
+    const requestId = ++requestIdRef.current;
     dispatch({ type: "preparing" });
     try {
-      const prepared = await request<PrepareInfo>("/api/prepare", { url: state.url, formatId: state.status === "choosing" ? state.selectedFormatId : state.selectedFormatId }, 145_000);
+      const prepared = await request<PrepareInfo>("/api/prepare", { url: state.url, formatId: state.selectedFormatId }, 145_000);
+      if (requestId !== requestIdRef.current) return;
       dispatch({ type: "ready", prepared });
     } catch (error) {
-      if (cancelledRef.current) return;
+      if (requestId !== requestIdRef.current) return;
       dispatch({ type: "error", code: (error as { code?: ErrorCode }).code ?? "NETWORK", retryAfterSec: (error as { retryAfterSec?: number }).retryAfterSec });
     }
   }, [request, state]);
@@ -117,12 +127,11 @@ export function useDownloader() {
   return {
     state,
     dispatch,
+    reset,
     check,
     prepare,
     cancel: () => {
-      cancelledRef.current = true;
-      requestRef.current?.abort();
-      dispatch({ type: "url", url: state.url });
+      reset(state.url);
     },
   };
 }

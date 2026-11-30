@@ -34,7 +34,8 @@ export type ErrorCode =
   | "UPSTREAM_ERROR"
   | "SERVER_MISCONFIGURED"
   | "NETWORK"
-  | "CLIENT_TIMEOUT";
+  | "CLIENT_TIMEOUT"
+  | "UNAUTHORIZED";
 
 export type ApiError = {
   code: ErrorCode;

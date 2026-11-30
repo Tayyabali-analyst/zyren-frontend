@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme, type Theme } from "./ThemeProvider";
 
-const options: Array<{ value: Theme; label: string }> = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
-  { value: "hacker", label: "Hacker" },
-  { value: "genz", label: "Gen Z" },
-  { value: "retro", label: "Retro" },
+const options: Array<{ value: Theme; label: string; description: string; icon: string }> = [
+  { value: "dark", label: "Dark", description: "Calm, low-light colors", icon: "☾" },
+  { value: "light", label: "Light", description: "Bright and easy to scan", icon: "☀" },
+  { value: "hacker", label: "Hacker", description: "A terminal-inspired look", icon: ">" },
+  { value: "genz", label: "Gen Z", description: "Playful pastel colors", icon: "✦" },
+  { value: "retro", label: "Retro", description: "Classic pixel-era style", icon: "▣" },
 ];
 
 export default function ThemeSwitcher() {
@@ -21,7 +21,7 @@ export default function ThemeSwitcher() {
   const active = options.find((option) => option.value === theme) ?? options[0];
 
   useEffect(() => {
-    // The label must stay constant through hydration; browser-only theme details follow.
+    // Keep the server-rendered label stable until the saved theme is available.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     function closeOnOutside(event: MouseEvent) {
@@ -41,7 +41,8 @@ export default function ThemeSwitcher() {
     };
   }, []);
 
-  const themeLabel = mounted ? `Theme: ${active.label}` : "Change theme";
+  const activeLabel = mounted ? active.label : "Dark";
+  const themeLabel = `Appearance: ${activeLabel}`;
 
   function moveFocus(index: number) {
     const nextIndex = (index + options.length) % options.length;
@@ -57,6 +58,7 @@ export default function ThemeSwitcher() {
         aria-label={themeLabel}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls="appearance-menu"
         title={themeLabel}
         onClick={() => setOpen((isOpen) => !isOpen)}
         onKeyDown={(event) => {
@@ -67,11 +69,16 @@ export default function ThemeSwitcher() {
           }
         }}
       >
-        <span className="active-theme-swatch" aria-hidden="true" />
+        <span className="theme-trigger-label">Appearance</span>
+        <span className="theme-trigger-value">{activeLabel}</span>
         <span className="theme-chevron" aria-hidden="true">⌄</span>
       </button>
       {open && (
-        <div className="theme-menu" role="menu" aria-label="Themes">
+        <div className="theme-menu" id="appearance-menu" role="menu" aria-label="Choose an appearance">
+        <div className="theme-menu-heading" role="presentation">
+          <strong>Choose a look</strong>
+          <span>Make Zyren_Nox yours</span>
+        </div>
           {options.map((option, index) => (
             <button
               key={option.value}
@@ -88,8 +95,11 @@ export default function ThemeSwitcher() {
                 if (event.key === "End") { event.preventDefault(); moveFocus(options.length - 1); }
               }}
             >
-              <span className={`option-swatch option-swatch-${option.value}`} aria-hidden="true" />
-              <span>{option.label}</span>
+              <span className={`theme-option-icon theme-option-icon-${option.value}`} aria-hidden="true">{option.icon}</span>
+              <span className="theme-option-copy">
+                <span className="theme-option-label">{option.label}</span>
+                <span className="theme-option-description">{option.description}</span>
+              </span>
               {theme === option.value && <span className="theme-check" aria-label="Active theme">✓</span>}
             </button>
           ))}

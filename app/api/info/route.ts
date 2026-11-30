@@ -9,11 +9,13 @@ import { errorMessages } from "@/lib/errors";
 export const maxDuration = 60;
 
 function errorResponse(code: ErrorCode, status: number, retryAfterSec?: number) {
-  const body: ApiResponse<never> = { ok: false, error: { code, message: errorMessages[code].message, hint: errorMessages[code].hint, ...(retryAfterSec ? { retryAfterSec } : {}) } };
+  const details = errorMessages[code] ?? errorMessages.UPSTREAM_ERROR;
+  const body: ApiResponse<never> = { ok: false, error: { code, message: details.message, hint: details.hint, ...(retryAfterSec ? { retryAfterSec } : {}) } };
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
 function statusFor(code: ErrorCode) {
+  if (code === "UNAUTHORIZED") return 401;
   if (code === "RATE_LIMITED") return 429;
   if (code === "SERVER_MISCONFIGURED") return 500;
   if (code === "UPSTREAM_TIMEOUT") return 504;
